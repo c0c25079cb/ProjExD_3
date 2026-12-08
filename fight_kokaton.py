@@ -166,13 +166,39 @@ class Score:
         screen.blit(self.img, self.rct)
 
 
+class Explosion:
+    """
+    爆発エフェクトに関するクラス
+    """
+    def __init__(self, bomb: Bomb):
+        """
+        爆発画像Surfaceリストを生成する
+        引数 bomb：爆発した爆弾（Bombインスタンス）
+        """
+        img = pg.image.load("fig/explosion.gif")
+        self.imgs = [img, pg.transform.flip(img, True, True)]
+        self.rct = img.get_rect()
+        self.rct.center = bomb.rct.center
+        self.life = 20
+
+    def update(self, screen: pg.Surface):
+        """
+        爆発経過時間lifeを減算し，爆発画像を交互に切り替えて描画する
+        引数 screen：画面Surface
+        """
+        self.life -= 1
+        if self.life > 0:
+            screen.blit(self.imgs[(self.life // 5) % 2], self.rct)
+
+
 def main():
     pg.display.set_caption("たたかえ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))    
     bg_img = pg.image.load("fig/pg_bg.jpg")
     bird = Bird((300, 200))
     bombs = [Bomb((255, 0, 0), 10) for _ in range(NUM_OF_BOMBS)]
-    beams = []  # Beamインスタンスを複数扱うためのリスト
+    beams = []
+    exps = []  # Explosionインスタンス用のリスト
     score = Score()
     clock = pg.time.Clock()
     tmr = 0
@@ -181,13 +207,11 @@ def main():
             if event.type == pg.QUIT:
                 return
             if event.type == pg.KEYDOWN and event.key == pg.K_SPACE:
-                # スペースキー押下でBeamインスタンスを生成しリストにappend
                 beams.append(Beam(bird))            
         screen.blit(bg_img, [0, 0])
         
         for bomb in bombs:
             if bird.rct.colliderect(bomb.rct):
-                # ゲームオーバー時に，こうかとん画像を切り替え，1秒間表示させる
                 bird.change_img(8, screen)
                 fonto = pg.font.Font(None, 80)
                 txt = fonto.render("Game Over", True, (255, 0, 0))
@@ -202,6 +226,7 @@ def main():
                     if beam.rct.colliderect(bomb.rct):  # ビームと爆弾が衝突したら
                         beams[j] = None
                         bombs[i] = None
+                        exps.append(Explosion(bomb))  # 爆発エフェクト生成
                         bird.change_img(6, screen)
                         score.value += 1
                         pg.display.update()
@@ -212,10 +237,12 @@ def main():
         bird.update(key_lst, screen)
         for beam in beams:
             beam.update(screen)
-        # 画面の範囲外に出たビームをリストから削除する
         beams = [beam for beam in beams if check_bound(beam.rct) == (True, True)]
         for bomb in bombs:
             bomb.update(screen)
+        exps = [exp for exp in exps if exp.life > 0]
+        for exp in exps:
+            exp.update(screen)
         score.update(screen)
         pg.display.update()
         tmr += 1
